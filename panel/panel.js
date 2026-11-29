@@ -224,7 +224,8 @@ async function openPreview() {
   if (broken) { toast(`${DAYS[broken.day]}: שעה לא תקינה`); return; }
   busy(true); $("preview-btn").classList.add("busy");
   try {
-    const p = await call("/panel/preview", { next_week: which === "next", shifts: sorted(list.map(clean)) });
+    // כל הימים סגורים (גשם, 29.11.2026): הבוט מקבל שבוע ריק רק עם closed_week, והתצוגה מראה "סגור" בכל יום
+    const p = await call("/panel/preview", { next_week: which === "next", shifts: sorted(list.map(clean)), closed_week: !list.length });
     if (p.week !== wk) throw new Error("השבוע התחלף בינתיים. מרעננים את הדף");
     draftId = p.id;
     $("pv-public").innerHTML = `<h3>השעות של העגלה ${range(wk)}</h3><ol>${p.days.map((r, d) => `<li><span class="d">${DAYS[d]} ${dm(plusDays(wk, d))}</span><span class="${r.length ? "h" : "x"}">${hrs(r).split(", ").map((x) => `<span>${x}</span>`).join(", ")}</span></li>`).join("")}</ol>`;
