@@ -4,9 +4,9 @@ usage (hours exactly as published through בוט קורטדו, never guessed):
   python3 daily.py --date 2026-11-07 --hours 09:00–13:00 15:00–19:00 --out ../../2026-11-07
   python3 daily.py --date 2026-11-10 --reopens 2026-11-11 16:30–18:30 --out ../../2026-11-10   # a closed day
 
-Open day:   open-tomorrow (evening before, 18:30) · open-today (09:00) · open-now-HHMM (when a range that starts
+Open day:   open-tomorrow (evening before: a minute after today's last range closes, from --today; 18:30 without it) · open-today (09:00) · open-now-HHMM (when a range that starts
             after 09:00 opens — the 09:00 story already covers an earlier one).
-Closed day: closed-tomorrow (evening before, 18:30) · closed-today (09:00), both saying when we reopen.
+Closed day: closed-tomorrow (evening before, same time as open-tomorrow) · closed-today (09:00), both saying when we reopen.
 Writes <name>.mp4 and <name>.jpg (its last frame) into --out and prints one JSON line per story: file, at
 (Israel time, for the outbox row) and what is written on it. Look at every jpg before queueing.
 """
@@ -53,8 +53,16 @@ def hours(x):
     return x
 
 
-def plan(date, times=(), reopens=None, note=None, rain=False):
-    eve, am = f"{date - datetime.timedelta(1)}T18:30", f"{date}T09:00"
+def evening(today=()):
+    # owner, 11.12.2026: tomorrow's story goes up a minute after today closes ("עד 8" → 20:01); today closed/unknown = 18:30
+    if not today:
+        return "18:30"
+    t = datetime.datetime.strptime(max(r[6:] for r in today), "%H:%M") + datetime.timedelta(minutes=1)
+    return t.strftime("%H:%M")
+
+
+def plan(date, times=(), reopens=None, note=None, rain=False, today=()):
+    eve, am = f"{date - datetime.timedelta(1)}T{evening(today)}", f"{date}T09:00"
     day = {"day": DAYS[date.weekday()], "date": f"{date.day}.{date.month}", "place": PLACE}
     if rain:  # closed because of rain (owner, 7.11.2026); reopens is optional: unknown = "נתראה כשיתבהר"
         back = reopens and f"נתראה {'מחר' if reopens[0] == date + datetime.timedelta(1) else 'ב' + DAYS[reopens[0].weekday()]}, {', '.join(reopens[1])}"
@@ -118,6 +126,8 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("--date", required=True, type=datetime.date.fromisoformat)
     a.add_argument("--hours", nargs="+", type=hours, default=[], help="the day's published ranges")
+    a.add_argument("--today", nargs="+", type=hours, default=[],
+                   help="today's published ranges (the day before --date): the evening story goes up a minute after the last closes")
     a.add_argument("--reopens", nargs="+", metavar=("DATE", "RANGE"), help="closed day: the next open date and its ranges")
     # owner, 7.11.2026: the rain line is standing on every open day for the winter; --note '' drops it (summer)
     a.add_argument("--note", default="אם יירד גשם ניאלץ לסגור · עדכונים ברשתות",
@@ -135,7 +145,7 @@ def main():
     if back and back[0] <= o.date:
         a.error("--reopens must be after --date")
     o.out.mkdir(parents=True, exist_ok=True)
-    for s in plan(o.date, o.hours, back, o.note, o.rain):
+    for s in plan(o.date, o.hours, back, o.note, o.rain, o.today):
         build(s, o.out)
         print(json.dumps({"file": s["name"] + ".jpg", **{k: s[k] for k in ("at", "head", "day", "date", "times", "menu")}},
                          ensure_ascii=False), flush=True)
@@ -161,4 +171,7 @@ if __name__ == "__main__":
                                                                ("rain-today", "2026-11-07T09:00", "rain")]
     assert wet[1]["note"] == "סליחה מכל הלב · נתראה כשיתבהר" and wet[1]["menu"] == "הגשם חזק מדי, אז היום נשארנו בבית"
     assert plan(D(2026, 11, 7), reopens=(D(2026, 11, 8), ["09:00–13:00"]), rain=True)[1]["note"].endswith("נתראה מחר, 09:00–13:00")
+    assert evening(["09:00–13:00", "16:00–20:00"]) == "20:01" and evening() == "18:30" and evening(["09:00–13:00"]) == "13:01"
+    assert plan(D(2026, 11, 7), ["09:00–13:00"], today=["16:30–18:30"])[0]["at"] == "2026-11-06T18:31"
+    assert plan(D(2026, 11, 3), reopens=(D(2026, 11, 4), ["16:30–18:30"]), today=["15:00–20:00"])[0]["at"] == "2026-11-02T20:01"
     main()
