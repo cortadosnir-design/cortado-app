@@ -659,6 +659,13 @@ const MCP_TOOLS = [
     inputSchema: { type: "object", properties: { since: { type: "string", description: "YYYY-MM-DD" }, until: { type: "string", description: "YYYY-MM-DD, inclusive" } } } },
   { name: "google_reply", description: "Publish (or replace) the owner's public reply to one Google review. Only after the owner approved the exact text.",
     inputSchema: { type: "object", properties: { review_id: { type: "string" }, comment: { type: "string", description: "The reply text, up to 4000 characters" } }, required: ["review_id", "comment"] } },
+  { name: "hours_get", description: "The cart's opening hours as published now on the landing page, for the current week and next week, each day with its date. Read-only. Check this before drafting new hours.",
+    inputSchema: { type: "object", properties: {} } },
+  { name: "hours_preview", description: "Exact preview of publishing one week of opening hours, writing nothing: what the landing page will show per dated day, what changes against what is published, the 7-day text Facebook will get, what changes on Google, and warnings. Returns a confirm code valid for 2 hours. Show the owner every line of it before asking for a yes. week = that week's Sunday (YYYY-MM-DD), only the current or the next week. days = 7 lists, Sunday first, each up to 2 [\"HH:MM\",\"HH:MM\"] ranges with leading zeros; [] = closed. When unsure of a day, an hour or which week, ask the owner instead of guessing.",
+    inputSchema: { type: "object", properties: { week: { type: "string", description: "Sunday of the week, YYYY-MM-DD" },
+      days: { type: "array", minItems: 7, maxItems: 7, items: { type: "array", maxItems: 2, items: { type: "array", minItems: 2, maxItems: 2, items: { type: "string" } } } } }, required: ["week", "days"] } },
+  { name: "hours_publish", description: "Publish one week of opening hours to the landing page, Facebook (the next 7 days) and Google (regular hours), then read each back and report per channel. Only after the owner said yes to the exact hours_preview of these hours: pass the same week and days and its confirm code. Any change after the preview needs a new preview and a new yes. Report each channel's result separately, including partial failures.",
+    inputSchema: { type: "object", properties: { week: { type: "string" }, days: { type: "array", minItems: 7, maxItems: 7, items: { type: "array" } }, confirm: { type: "string", description: "The confirm code from hours_preview" } }, required: ["week", "days", "confirm"] } },
 ];
 const dayShift = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 function mcpRange(a, maxDays){
@@ -945,7 +952,7 @@ async function mcp(env, request, key){
   if (method === "initialize") return reply({ id, result: {
     protocolVersion: params.protocolVersion || "2025-06-18", capabilities: { tools: {} },
     serverInfo: { name: "cortado-meta", version: "1.0.0" },
-    instructions: "Facebook and Instagram data for Cafe Cortado (Kibbutz Snir), read-only from Meta's Graph API, plus Google: its Business Profile numbers per day, and its reviews (read them and publish owner-approved replies)." } });
+    instructions: "Facebook and Instagram data for Cafe Cortado (Kibbutz Snir), read-only from Meta's Graph API, plus Google: its Business Profile numbers per day, and its reviews (read them and publish owner-approved replies). Opening hours: read them, preview a week exactly, and publish only after the owner's explicit yes to that preview." } });
   if (method === "ping") return reply({ id, result: {} });
   if (method === "tools/list") return reply({ id, result: { tools: MCP_TOOLS } });
   if (method !== "tools/call") return reply({ id, error: { code: -32601, message: "Method not found: " + method } });
@@ -953,7 +960,9 @@ async function mcp(env, request, key){
   // גוגל לא צריכה את טוקן הפייסבוק. הפונקציות מוגדרות בחלק של גוגל, ונקראות רק כשבוחרים בהן.
   const google = { google_reviews: () => gbReviews(env, { unansweredOnly: a.unanswered_only !== false, limit: a.limit }),
     google_profile_daily: () => gbProfileDaily(env, mcpRange(a, 90)),
-    google_reply: () => gbReply(env, { reviewId: a.review_id, comment: a.comment }) }[params.name];
+    google_reply: () => gbReply(env, { reviewId: a.review_id, comment: a.comment }),
+    // השעות: Firestore ושרת השעות, בלי טוקן הפייסבוק (publishHours טוען אותו בעצמו)
+    hours_get: () => hoursState(env), hours_preview: () => hoursPreview(env, a), hours_publish: () => hoursPublish(env, a) }[params.name];
   const run = { account: mcpAccount, facebook_daily: mcpFacebookDaily, instagram_daily: mcpInstagramDaily, posts: mcpPosts, stories: mcpStories, instagram_accounts: mcpInstagramAccounts, instagram_audio: mcpInstagramAudio,
     songs: mcpSongs, songs_set: mcpSongsSet, song_play: mcpSongPlay }[params.name];
   if (!run && !google) return reply({ id, error: { code: -32602, message: "Unknown tool: " + params.name } });
@@ -1440,8 +1449,10 @@ async function publishRolling(env, weeks, today){
 }
 async function botHours(env, request){
   botAuth(env, request);
-  const today = ilToday();
-  const body = await request.json().catch(() => ({}));
+  return publishHours(env, await request.json().catch(() => ({})), ilToday());
+}
+// הפרסום עצמו, משותף לבוט קורטדו (/hours/bot) ולערוץ של Claude (hours_publish במחבר, 12.12.2026)
+async function publishHours(env, body, today){
   const p = botPlan(body, today);
   const now = new Date();
   const data = await fsGet(env, "weeks/w" + p.week);
@@ -1495,6 +1506,71 @@ async function refreshHours(env, request){
   const cur = await fsGet(env, "public/hours");
   const out = await publishRolling(env, (cur && cur.weeks) || {}, today);
   return { ok: out.facebook === "ok" || out.facebook === "skip", today, ...out };
+}
+
+/* ===== שעות מהערוץ של Claude (12.12.2026) =====
+   הבעלים: "אני רוצה שהכל יעבוד מפה". Claude מפרסם שעות דרך המחבר (/mcp/<מפתח>), בלי בוט קורטדו,
+   ובלי שמפתח הבוט יוצא מהשרת. אותן הגנות כמו בבוט: תצוגה מדויקת לפני, עד שני טווחים ביום, רק השבוע הנוכחי
+   או הבא (לפי תאריך), קריאה חוזרת אחרי. hours_publish מקבל רק קוד אישור מ-hours_preview של אותן שעות בדיוק,
+   שתקף שעתיים: אי אפשר לפרסם שעות שלא הוצגו, וגם לא תצוגה ישנה. */
+const HOURS_CONFIRM_MS = 2 * 3600 * 1000;
+async function hoursMac(env, p, exp){
+  const secret = String(env.BOT_KEY || env.FIREBASE_SA || "");
+  if (!secret) throw fail("not_configured", "Missing BOT_KEY on the server.", 501);
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`hours|${p.week}|${p.sig}|${exp}`));
+  return [...new Uint8Array(sig)].slice(0, 8).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+const hoursLines = (week, days) => days.map((x, i) => `${BOT_DAYS[i]} ${dmOf(plusDays(week, i))}: ${x || "סגור"}`);
+// מה מפורסם עכשיו: השבוע הנוכחי והבא, כמו שדף הנחיתה קורא אותם.
+async function hoursState(env, today = ilToday()){
+  const cur = sundayOfYmd(today), next = plusDays(cur, 7);
+  const doc = (await fsGet(env, "public/hours")) || {};
+  const show = (wk) => { const v = doc.weeks?.[wk]; return Array.isArray(v) && v.length === 7 ? hoursLines(wk, v) : null; };
+  return { today, current: { week: cur, days: show(cur) }, next: { week: next, days: show(next) },
+    notes: [show(cur) ? "" : "The current week is not published: the landing page says the hours were not published.",
+      show(next) ? "" : "Next week is not published yet."].filter(Boolean) };
+}
+// תצוגה מדויקת, בלי לכתוב כלום: מה הדף יציג, מה ישתנה מול מה שמפורסם, מה פייסבוק וגוגל יקבלו.
+async function hoursPreview(env, a, today = ilToday()){
+  const p = botPlan(a, today);
+  const doc = (await fsGet(env, "public/hours")) || {};
+  const map = {};
+  for (const [k, v] of Object.entries(doc.weeks || {})) if (k >= plusDays(p.cur, -7) && Array.isArray(v) && v.length === 7) map[k] = v;
+  const before = map[p.week] || null;
+  map[p.week] = p.doc.days;
+  const changes = before ? p.doc.days.map((x, i) => x === before[i] ? "" : `${BOT_DAYS[i]} ${dmOf(plusDays(p.week, i))}: ${before[i] || "סגור"} → ${x || "סגור"}`).filter(Boolean) : null;
+  const r = rollingWeek(map, today);
+  const out = { week: p.week, which: p.week === p.cur ? "current week" : "next week", range: p.doc.range,
+    page: hoursLines(p.week, p.doc.days),
+    changes: changes === null ? "This week was not published before." : changes.length ? changes : "Same hours as already published.",
+    facebook: r.complete ? rollingText(r) : "skip: the current week is not published, so Facebook is left as it is.",
+    unknown_days: r.unknown.map(d => BOT_DAYS[d]), warnings: [] };
+  if (r.complete){
+    try {
+      const g = await setGoogleHours({ ...(await gbEnv(env)), GB_LIVE: "0" }, { pairs: r.pairs, weeks: map, today });
+      out.google = g.text;
+    } catch (e){ out.google = e.code === "not_configured" ? "manual: Google is not connected, paste the Facebook text by hand." : "could not read Google: " + hebrew(e.message); }
+  } else out.google = "skip";
+  // לו"ז מתוזמן בבוט קורטדו יכתוב מעל מה שיפורסם כאן כשיגיע זמנו
+  try {
+    const q = await fsGet(env, "botqueue/now");
+    for (const x of (q && q.items) || []) if (/^לו/.test(String(x.kind || "")))
+      out.warnings.push(`בוט קורטדו מחזיק פרסום שעות מתוזמן ל-${String(x.at).replace("T", " ")}. הוא יכתוב מעל מה שיפורסם כאן. לבטל בבוט ("בטל את הפרסום") לפני שמפרסמים.`);
+  } catch {}
+  const exp = Date.now() + HOURS_CONFIRM_MS;
+  out.confirm = `${exp}.${await hoursMac(env, p, exp)}`;
+  return out;
+}
+// הפרסום: רק עם קוד מהתצוגה של אותן שעות, אחרי "כן" של הבעלים. אותו מסלול כמו /hours/bot, בלי סידור הצוות.
+async function hoursPublish(env, a, today = ilToday()){
+  const p = botPlan(a, today);
+  const [exp, mac] = String(a.confirm || "").split(".");
+  if (!exp || !mac || !sameStr(mac, await hoursMac(env, p, Number(exp))))
+    throw fail("bad_request", "These hours were not previewed. Run hours_preview with exactly these hours, show the owner every line, and publish with its confirm code only after the owner's explicit yes.");
+  if (Date.now() > Number(exp)) throw fail("bad_request", "The preview expired (2 hours). Run hours_preview again and show it to the owner.");
+  if (!env.FIREBASE_SA) throw fail("not_configured", "Missing FIREBASE_SA on the server.", 501);
+  return publishHours(env, { week: p.week, days: a.days }, today);
 }
 
 // פוסט מהבוט, אחרי "כן" של הבעלים על תצוגה מדויקת. check=true רק אומר מה מחובר, כדי שהתצוגה תגיד את האמת.

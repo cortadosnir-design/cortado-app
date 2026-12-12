@@ -98,9 +98,9 @@ if (f2) process.exitCode = 1;
 /* ── שעות מהבוט (בוט קורטדו): הבקשה, הפורמטים, והפרסום בלי דפדפן ── */
 {
   console.log("\nשעות מהבוט (בוט קורטדו)");
-  const a = wsrc.indexOf("const BOT_DAYS"), z = wsrc.indexOf("\n}\n", wsrc.indexOf("async function botHours(")) + 2;
+  const a = wsrc.indexOf("const BOT_DAYS"), z = wsrc.indexOf("\n}\n", wsrc.indexOf("async function hoursPublish(")) + 2;
   const mk = (deps) => new Function("fail", "hebrew", "fsGet", "fsPatch", "withMeta", "setFacebookHours", "setGoogleHours", "graph", "gbEnv",
-    wsrc.slice(a, z) + "\nreturn { botPlan, botHours, rollingWeek, rollingText };")(
+    wsrc.slice(a, z) + "\nreturn { botPlan, botHours, rollingWeek, rollingText, hoursState, hoursPreview, hoursPublish };")(
     (c, m, s = 400) => Object.assign(new Error(m), { code: c, status: s }), (m) => m,
     deps.fsGet, deps.fsPatch, async (e) => e, deps.fb, deps.gb, deps.graph || (async () => ({ hours: deps.fbShown || {} })), async (e) => e);
   let p = 0, f = 0; const ok = (m, c, x) => { c ? p++ : f++; console.log(`  ${c ? "✓" : "✗"} ${m}${x ? "  " + x : ""}`); };
@@ -747,7 +747,7 @@ if (f2) process.exitCode = 1;
   ok("initialize מחזיר גרסה ויכולת כלים", init.body.result.protocolVersion === "2025-06-18" && init.body.result.capabilities.tools);
   ok("התראה → 202 בלי גוף", (await call({ jsonrpc: "2.0", method: "notifications/initialized" })).status === 202);
   const list = await call({ jsonrpc: "2.0", id: 2, method: "tools/list" });
-  ok("כלי מטא, שירי העגלה ושלושה של גוגל", list.body.result.tools.map(t => t.name).join() === "account,facebook_daily,instagram_daily,posts,stories,instagram_accounts,instagram_audio,songs,songs_set,song_play,google_reviews,google_profile_daily,google_reply");
+  ok("כלי מטא, שירי העגלה, שלושה של גוגל ושלושה של שעות", list.body.result.tools.map(t => t.name).join() === "account,facebook_daily,instagram_daily,posts,stories,instagram_accounts,instagram_audio,songs,songs_set,song_play,google_reviews,google_profile_daily,google_reply,hours_get,hours_preview,hours_publish");
   const tool = async (name, args = {}) => (await call({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name, arguments: args } })).body.result;
 
   const fb = (await tool("facebook_daily", { since: "2026-10-07", until: "2026-10-08" })).structuredContent;
@@ -889,4 +889,88 @@ if (f2) process.exitCode = 1;
   try { await import("data:text/javascript," + encodeURIComponent(wsrc)); } catch (e){ err = e; }
   console.log(`\n${err ? "  ✗ השרת לא נטען כמודול: " + err.message : "  ✓ השרת נטען כמודול"}`);
   if (err) process.exitCode = 1;
+}
+
+/* ── שעות מהערוץ של Claude (hours_get / hours_preview / hours_publish במחבר, 12.12.2026) ── */
+{
+  const a = wsrc.indexOf("const BOT_DAYS"), z = wsrc.indexOf("\n}\n", wsrc.indexOf("async function hoursPublish(")) + 2;
+  let p = 0, f = 0; const ok = (m, c, x) => { c ? p++ : f++; console.log(`  ${c ? "✓" : "✗"} ${m}${x ? "  " + x : ""}`); };
+  console.log("\n18. שעות מהערוץ של Claude");
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+  const sun = (n) => { const x = new Date(today + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() - x.getUTCDay() + n); return x.toISOString().slice(0, 10); };
+  const CUR = sun(0), NEXT = sun(7);
+  const DAYS7 = [[], [["16:30","19:00"]], [["16:30","19:00"]], [], [["16:30","19:00"]], [["09:00","13:00"]], [["09:00","13:00"], ["16:00","19:00"]]];
+  const line = (d) => d.map(r => r.join("–")).join(", ");
+  const mk = ({ docs = {}, gbDry = "ראשון: עכשיו סגור → 10:00–14:00" } = {}) => {
+    const writes = [], fbCalls = [], gbCalls = [];
+    const fns = new Function("fail", "hebrew", "fsGet", "fsPatch", "withMeta", "setFacebookHours", "setGoogleHours", "graph", "gbEnv",
+      wsrc.slice(a, z) + "\nreturn { hoursState, hoursPreview, hoursPublish };")(
+      (c, m, s = 400) => Object.assign(new Error(m), { code: c, status: s }), (m) => m,
+      async (_e, path) => docs[path] ?? null,
+      async (_e, path, fields) => { writes.push({ path, fields }); docs[path] = { ...(docs[path] || {}), ...fields }; return true; },
+      async (e) => e,
+      async (_e, b) => { fbCalls.push(b.hours); return { ok: true, hours: b.hours }; },
+      async (e, x) => { gbCalls.push(e.GB_LIVE); if (e.GB_LIVE === "0") return { dry: true, text: gbDry }; throw Object.assign(new Error("x"), { code: "not_configured" }); },
+      async () => ({ hours: {} }), async (e) => e);
+    return { ...fns, writes, fbCalls, gbCalls, docs };
+  };
+  const ENV = { BOT_KEY: "k".repeat(40), FIREBASE_SA: "{}" };
+  const published = { "public/hours": { weeks: { [CUR]: DAYS7.map(line) } } };
+
+  const s1 = mk({ docs: structuredClone(published) });
+  const st = await s1.hoursState(ENV);
+  ok("hours_get: השבוע הנוכחי עם תאריכים, והבא מסומן שלא פורסם", /^שני \d+\.\d+: 16:30–19:00$/.test(st.current.days[1]) && st.next.days === null && /Next week/.test(st.notes.join()), JSON.stringify(st.current.days));
+
+  const NEW = structuredClone(DAYS7); NEW[0] = [["10:00","14:00"]];
+  const pv = await s1.hoursPreview(ENV, { week: NEXT, days: NEW });
+  ok("תצוגה: לא כותבת כלום", s1.writes.length === 0 && s1.fbCalls.length === 0);
+  ok("תצוגה: שבעה ימים מתוארכים לדף", pv.page.length === 7 && /^ראשון \d+\.\d+: 10:00–14:00$/.test(pv.page[0]) && /: סגור$/.test(pv.page[3]), pv.page[0]);
+  ok("תצוגה: השבוע הבא מזוהה ככזה", pv.which === "next week" && pv.week === NEXT);
+  ok("תצוגה: טקסט פייסבוק של 7 הימים הקרובים", /^☕ שעות העגלה · 7 הימים הקרובים/.test(pv.facebook));
+  ok("תצוגה: גוגל רק בבדיקה בלי כתיבה (GB_LIVE=0)", pv.google === "ראשון: עכשיו סגור → 10:00–14:00" && s1.gbCalls.join() === "0");
+  ok("תצוגה: קוד אישור עם תוקף", /^\d{13}\.[0-9a-f]{16}$/.test(pv.confirm) && Number(pv.confirm.split(".")[0]) > Date.now());
+
+  const same = await s1.hoursPreview(ENV, { week: CUR, days: DAYS7 });
+  ok("תצוגה: אותן שעות כמו שפורסם נאמר במפורש", same.changes === "Same hours as already published.");
+  const chg = structuredClone(DAYS7); chg[5] = [["08:00","12:00"]];
+  const pc = await s1.hoursPreview(ENV, { week: CUR, days: chg });
+  ok("תצוגה: מה משתנה מול מה שמפורסם", Array.isArray(pc.changes) && pc.changes.length === 1 && /^שישי \d+\.\d+: 09:00–13:00 → 08:00–12:00$/.test(pc.changes[0]), JSON.stringify(pc.changes));
+
+  const throws = async (fn, re) => { try { await fn(); return false; } catch (e){ return re.test(e.message); } };
+  ok("שלושה טווחים ביום נדחים כבר בתצוגה", await throws(() => s1.hoursPreview(ENV, { week: NEXT, days: [[["08:00","10:00"],["11:00","12:00"],["16:00","19:00"]],[],[],[],[],[],[]] }), /שני טווחי/));
+  ok("שבוע רחוק נדחה כבר בתצוגה", await throws(() => s1.hoursPreview(ENV, { week: sun(14), days: DAYS7 }), /השבוע הנוכחי או את השבוע הבא/));
+
+  ok("פרסום בלי קוד נדחה, ושום כתיבה", await throws(() => s1.hoursPublish(ENV, { week: NEXT, days: NEW }), /not previewed/) && s1.writes.length === 0);
+  const other = structuredClone(NEW); other[1] = [["17:00","19:00"]];
+  ok("קוד של שעות אחרות נדחה", await throws(() => s1.hoursPublish(ENV, { week: NEXT, days: other, confirm: pv.confirm }), /not previewed/) && s1.writes.length === 0);
+  ok("קוד של שבוע אחר נדחה", await throws(() => s1.hoursPublish(ENV, { week: CUR, days: NEW, confirm: pv.confirm }), /not previewed/) && s1.writes.length === 0);
+  ok("קוד שזויף (תוקף ארוך יותר) נדחה", await throws(() => s1.hoursPublish(ENV, { week: NEXT, days: NEW, confirm: (Date.now() + 9e9) + "." + pv.confirm.split(".")[1] }), /not previewed/));
+  ok("קוד ממפתח אחר נדחה", await throws(() => s1.hoursPublish({ ...ENV, BOT_KEY: "z".repeat(40) }, { week: NEXT, days: NEW, confirm: pv.confirm }), /not previewed/));
+
+  const res = await s1.hoursPublish(ENV, { week: NEXT, days: NEW, confirm: pv.confirm });
+  const page = s1.writes.find(w => w.path === "public/hours");
+  ok("פרסום עם הקוד: הדף מקבל את השבוע לפי תאריך", res.ok && res.page === "ok" && page.fields.weeks[NEXT][0] === "10:00–14:00" && page.fields.weeks[CUR][1] === "16:30–19:00");
+  ok("פרסום: קריאה חוזרת מהדף מדווחת", res.pageCheck === "ok");
+  ok("פרסום: פייסבוק מקבל את החלון המתגלגל", res.facebook === "ok" && s1.fbCalls.length === 1);
+  ok("פרסום: בלי סידור צוות (השמות לא עוברים מכאן)", !s1.writes.some(w => w.path.startsWith("botpeople/")) && !("botShifts" in s1.writes.find(w => w.path === "weeks/w" + NEXT).fields));
+
+  const s2 = mk({ docs: structuredClone(published) });
+  const old = (await s2.hoursPreview(ENV, { week: NEXT, days: NEW })).confirm;
+  const [, mac] = old.split(".");
+  ok("תצוגה שפג תוקפה נדחית", await (async () => {
+    const realNow = Date.now; Date.now = () => realNow() + 3 * 3600 * 1000;
+    try { return await throws(() => s2.hoursPublish(ENV, { week: NEXT, days: NEW, confirm: old }), /expired/); } finally { Date.now = realNow; } })() && s2.writes.length === 0);
+
+  const s3 = mk({ docs: { ...structuredClone(published), "botqueue/now": { items: [{ kind: "לו״ז", at: NEXT + "T20:00", label: "" }, { kind: "ריל", at: NEXT + "T10:00", label: "x" }] } } });
+  const pw = await s3.hoursPreview(ENV, { week: NEXT, days: NEW });
+  ok("אזהרה כשבבוט קורטדו מחכה פרסום שעות מתוזמן", pw.warnings.length === 1 && /מתוזמן/.test(pw.warnings[0]), JSON.stringify(pw.warnings));
+
+  const s4 = mk({ docs: {} });
+  const pn = await s4.hoursPreview(ENV, { week: NEXT, days: NEW });
+  ok("השבוע הנוכחי לא פורסם: פייסבוק וגוגל לא נוגעים", /^skip/.test(pn.facebook) && pn.google === "skip" && s4.gbCalls.length === 0);
+
+  ok("בלי מפתח בשרת: אין קוד אישור", await throws(() => mk({ docs: structuredClone(published) }).hoursPreview({}, { week: NEXT, days: NEW }), /BOT_KEY/));
+  ok("hours_publish במחבר עובר דרך hoursPublish ולא ישר ל-publishHours", /hours_publish: \(\) => hoursPublish\(env, a\)/.test(wsrc) && !/hours_publish: \(\) => publishHours/.test(wsrc));
+  console.log(`\n${p} עברו · ${f} נכשלו`);
+  if (f) process.exitCode = 1;
 }
