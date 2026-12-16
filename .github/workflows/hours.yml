@@ -1,7 +1,13 @@
 # אופה את שעות השבוע לתוך cafe/index.html, כדי שמי שקורא את הדף בלי JavaScript
-# (מנועי חיפוש, עוזרי AI) יראה אותן. ראה .github/scripts/bake-hours.mjs.
+# (מנועי חיפוש, עוזרי AI, ומשימת הסטוריז של 08:25) יראה אותן. ראה .github/scripts/bake-hours.mjs.
 # public/hours פתוח לקריאה לכולם, ולכן אין כאן שום secret.
 # commit נוצר רק כשהשעות באמת השתנו: בדרך כלל פעם-פעמיים בשבוע.
+#
+# למה שרשרת ולא רק cron (16.12.2026): גיטהאב מפיל ריצות מתוזמנות בעומס, ומ-12.12 "7 * * * *"
+# רץ בערך פעם ביום. לכן כל ריצה אופה, מחכה עד הדקה 7 של השעה הבאה ומפעילה את עצמה מחדש
+# (workflow_dispatch עם GITHUB_TOKEN, החריג שגיטהאב מתיר). ה-cron נשאר רק כדי להתניע את השרשרת אם נפלה.
+# concurrency מחזיק ריצה אחת בעבודה ואחת בהמתנה, אז אף פעם אין שתי שרשראות: ריצה מתוזמנת
+# שהגיעה בזמן שהשרשרת חיה מבוטלת (cancelled) כשהשרשרת מפעילה את הבאה. זה צפוי, לא תקלה.
 name: Bake opening hours
 on:
   schedule:
@@ -9,11 +15,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: bake-hours
 jobs:
   bake:
     runs-on: ubuntu-latest
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,3 +35,19 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "דף הנחיתה: שעות השבוע עודכנו אוטומטית מ-public/hours"
           git push
+      # גם אם האפייה נכשלה (רשת), השרשרת ממשיכה: הריצה הבאה תנסה שוב.
+      - name: Wait for minute 7 of the next hour, then start the next run
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          now=$(date -u +%s)
+          next=$(( now / 3600 * 3600 + 7 * 60 ))
+          [ "$next" -le $(( now + 60 )) ] && next=$(( next + 3600 ))
+          echo "Next run at $(date -u -d @$next +%H:%M) UTC"
+          sleep $(( next - now ))
+          for i in 1 2 3 4 5; do
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/hours.yml/dispatches" -f ref=main && exit 0
+            sleep 30
+          done
+          echo "::warning::Could not start the next run; the hourly cron will restart the chain."
