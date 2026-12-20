@@ -261,7 +261,8 @@ async function igPublishFromPhoto(env, photoId, caption, tags = []){
   const ph = await graph(env, photoId, { fields: "images" }, "GET");
   const src = (ph.images || []).slice().sort((a, b) => (b.width || 0) - (a.width || 0))[0];
   if (!src || !src.source) throw fail("meta_error", "פייסבוק לא החזיר כתובת לתמונה.", 502);
-  const c = await igImageContainer(env, { image_url: src.source, caption: caption || "" }, tags);
+  // תמונה בפיד: מטא דורשת x,y לכל תיוג (רשות רק בסטורי). בלי מיקום התיוג נדחה והפוסט יצא בלי תיוג (13.12, 20.12.2026)
+  const c = await igImageContainer(env, { image_url: src.source, caption: caption || "" }, tags, true);
   // מטא מבקשת לחכות ל-FINISHED לפני הפרסום. בלי זה, לפעמים "Media ID is not available".
   if (!(await igReady(env, c.id, 6, 2000))) throw fail("meta_error", "אינסטגרם עוד מעבד את התמונה. ננסה שוב בעוד כמה דקות.", 502);
   const p = await graph(env, `${env.IG_USER_ID}/media_publish`, { creation_id: c.id });
@@ -283,7 +284,7 @@ async function igReady(env, id, tries = 1, waitMs = 0){
 // תיוג באינסטגרם (הבעלים, 24.10.2026: בכל פרסום). שמות משתמש בלבד; שם לא תקין לא נכנס
 const cleanTags = v => (Array.isArray(v) ? v : []).map(t => String(t).trim().replace(/^@/, "")).filter(t => /^[\w.]{1,30}$/.test(t)).slice(0, 20);
 // תמונה: user_tags על התמונה, והכיתוב נשאר נקי. תיוג שאינסטגרם דוחה (חשבון שחוסם תיוג, שם שהשתנה) לא מפיל את הפרסום: יוצא בלי, והסיבה מדווחת
-// xy: פריט בקרוסלה חייב מיקום לכל תיוג. התגים נפרשים על התמונה בשורות של 4, כדי שלא ייערמו בנקודה אחת
+// xy: תמונה בפיד ופריט בקרוסלה חייבים מיקום לכל תיוג (בסטורי רשות). התגים נפרשים על התמונה בשורות של 4, כדי שלא ייערמו בנקודה אחת
 async function igImageContainer(env, params, tags, xy = false){
   const out = { tagged: [], tagError: "" };
   let c;

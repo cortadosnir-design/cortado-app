@@ -307,6 +307,10 @@ if (f2) process.exitCode = 1;
       return { out: await fn({ IG_USER_ID: "I" }, "ph1", "בוקר", ["galilback", "galil.elion"]), calls }; };
     const good = await run(false), c = good.calls.find(x => x[0] === "I/media")[1];
     ok("פוסט תמונה: user_tags על התמונה והכיתוב נקי", good.out.id === "ig9" && c.caption === "בוקר" && JSON.parse(c.user_tags).map(u => u.username).join() === "galilback,galil.elion" && good.out.igTagged.length === 2);
+    // מטא: x ו-y חובה בתיוג על תמונה בפיד (רשות רק בסטורי). בלעדיהם "Invalid parameter" והפוסט יצא בלי תיוג (13.12, 20.12.2026)
+    const pos = JSON.parse(c.user_tags);
+    ok("פוסט תמונה: לכל תיוג מיקום x,y בין 0 ל-1, ולא באותה נקודה", pos.every(u => typeof u.x === "number" && typeof u.y === "number" && u.x >= 0 && u.x <= 1 && u.y >= 0 && u.y <= 1)
+      && new Set(pos.map(u => u.x + "," + u.y)).size === pos.length, c.user_tags);
     const bad = await run(true);
     ok("תיוג נדחה: הפוסט יוצא בלי תיוג, והסיבה מדווחת", bad.out.id === "ig9" && bad.out.igTagError === "tag no" && !bad.out.igTagged.length && bad.calls.filter(x => x[0] === "I/media").length === 2);
   }
