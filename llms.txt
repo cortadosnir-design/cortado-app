@@ -67,6 +67,7 @@ After two years of evacuation from the north, Nitzan Melman (ניצן מלמן),
 - [בשבת](https://cortadosnir-design.github.io/cortado-app/cafe/shabbat/): Hebrew page, coffee on Saturdays (קפה בשבת)
 - [קבוצות](https://cortadosnir-design.github.io/cortado-app/cafe/groups/): Hebrew page, groups and minibuses, by prior arrangement (קבוצות)
 - [עם כלב](https://cortadosnir-design.github.io/cortado-app/cafe/dogs/): Hebrew page, coffee with a dog (קפה עם כלב)
+- [שאלות ותשובות](https://cortadosnir-design.github.io/cortado-app/cafe/questions/): Hebrew page, short answers to common visitor questions (after the Banias, with children, with a dog, on Saturdays, groups, food, directions)
 - [Google Maps listing](https://www.google.com/maps/search/?api=1&query=cortado&query_place_id=ChIJMcNCVNy7HhUR3MsbDmZj5Yo): current hours and reviews
 - [Instagram](https://www.instagram.com/cortado_snir/): daily updates
 - [Navigate with Waze](https://waze.com/ul?ll=33.23950,35.67803&navigate=yes)

@@ -42,7 +42,7 @@ figure{margin:0}
 
 .top{position:sticky;inset-block-start:0;z-index:300;background:var(--color-paper);border-block-end:1px solid var(--color-rule)}
 .top .container{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--space-md);min-height:var(--header-h)}
-.nav{display:flex;gap:var(--space-lg)}
+.nav{display:flex;gap:var(--space-md);font-size:var(--text-sm);white-space:nowrap}
 .nav a{text-decoration:none;padding-block:var(--space-xs);border-block-end:1px solid transparent}
 .nav a:hover,.nav a[aria-current]{border-block-end-color:var(--color-ink)}
 .brand{display:flex;align-items:center;gap:var(--space-sm);white-space:nowrap;text-decoration:none;font-family:var(--font-display);font-size:var(--text-xl);line-height:1}
@@ -129,3 +129,9 @@ footer{background:var(--color-ink);color:var(--color-paper);padding-block:var(--
   .bar a{display:grid;place-items:center;min-height:56px;text-decoration:none;font-weight:600;font-size:var(--text-sm)}
   .bar .main{background:var(--color-accent);color:var(--color-accent-ink)}
 }
+
+/* דף השאלות והתשובות */
+.qa{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:var(--space-md) var(--gap-columns);align-items:start;padding-block:var(--space-xl);border-block-start:1px solid var(--color-rule)}
+.qa h2{font-size:var(--text-title);line-height:1.25}
+.qa p{color:var(--color-ink-2);font-size:var(--text-lead);max-width:52ch}
+@media (max-width:60rem){.qa{grid-template-columns:minmax(0,1fr);padding-block:var(--space-lg)}}
