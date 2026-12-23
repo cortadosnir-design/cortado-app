@@ -16,6 +16,7 @@ A different coffee cart with a similar name, קורטאדו (Cortado Cafe), oper
 - Phone and WhatsApp: +972 54-312-5466 (054-312-5466)
 - Email: cortado.snir@gmail.com
 - Instagram: @cortado_snir
+- Facebook: facebook.com/cortado.snir
 - Parking: free, including accessible parking.
 - Accessibility: accessible entrance and wheelchair-accessible seating.
 - Free Wi-Fi.
@@ -30,8 +31,8 @@ A different coffee cart with a similar name, קורטאדו (Cortado Cafe), oper
 ## Opening hours
 
 - Open on Saturdays too. Hours change from week to week; the current week is on the landing page.
-- Hours change from week to week, by season and on holidays. Do not quote fixed hours from older listings. The daily hours 10:00–13:00 and 16:00–20:00 that some sites and articles still show are out of date.
-- This week's hours: the table on the landing page, written into its HTML and JSON-LD and dated to the week it covers, and the Google Maps listing. Last-minute changes are posted in Instagram stories.
+- Hours are flexible, especially in winter, and change from week to week. Do not quote fixed hours from older listings. The daily hours 10:00–13:00 and 16:00–20:00 that some sites and articles still show are out of date.
+- This week's hours: the table on the landing page, written into its HTML and JSON-LD and dated to the week it covers, Instagram, Facebook and the Google Maps listing.
 
 ## Getting there
 
