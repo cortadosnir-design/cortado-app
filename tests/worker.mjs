@@ -991,6 +991,8 @@ if (f2) process.exitCode = 1;
     const miss = ["strict-transport-security", "content-security-policy", "x-content-type-options", "referrer-policy", "permissions-policy", "cache-control"].filter(h => !r.headers.get(h));
     ok(`${path}: כל הכותרות`, !miss.length, miss.join());
   }
+  for (const [v, s] of [["TLSv1", 426], ["TLSv1.1", 426], ["TLSv1.2", 200], ["TLSv1.3", 200]])
+    ok(`${v}: ${s}`, (await w.fetch(Object.defineProperty(new Request("https://x/health"), "cf", { value: { tlsVersion: v } }), {})).status === s);
   ok("מעל הקצב: 429", (await hit("/health", { LIMIT: { limit: async () => ({ success: false }) } })).status === 429);
   ok("קריאה מהבוט (בלי IP) לא מוגבלת", (await w.fetch(new Request("https://x/health"), { LIMIT: { limit: async () => ({ success: false }) } })).status === 200);
   const seen = [], real = globalThis.fetch;

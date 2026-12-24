@@ -18,6 +18,8 @@ function secure(res){
   for (const [k, v] of Object.entries(SECURE)) r.headers.set(k, v);
   return r;
 }
+// ה-Worker יושב על workers.dev, ששם אי אפשר לכבות TLS 1.0 ו-1.1 (SSL Labs, 24.12.2026). אז לא עונים לחיבור כזה.
+const oldTls = (request) => /^TLSv1(\.1)?$/.test(request.cf?.tlsVersion || "");
 async function tooMany(request, env){
   const ip = request.headers.get("cf-connecting-ip");
   return !!(env.LIMIT && ip) && !(await env.LIMIT.limit({ key: ip })).success;
@@ -25,6 +27,7 @@ async function tooMany(request, env){
 
 export default {
   async fetch(request, env) {
+    if (oldTls(request)) return secure(json({ error: "tls_1_2_required" }, {}, 426));
     if (await tooMany(request, env)) return secure(json({ error: "too_many_requests" }, {}, 429));
     return secure(await route(request, env));
   },
