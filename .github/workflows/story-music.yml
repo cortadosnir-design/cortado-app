@@ -50,7 +50,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          xargs -d '\n' -I{} sh -c 'f="{}"; git add "${f%.*}.mp4"' < todo.txt
+          xargs -d '\n' -I{} sh -c 'git add -- "${1%.*}.mp4"' _ {} < todo.txt
           git commit -qm "story music: $(grep -c . todo.txt) video(s)"
           for i in 1 2 3 4; do git pull -q --rebase origin social-media && git push -q origin HEAD:social-media && exit 0; sleep 5; done
           exit 1
