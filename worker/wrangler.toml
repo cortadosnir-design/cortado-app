@@ -10,6 +10,12 @@ keep_vars = true
 
 # הקרון: כל עשר דקות מפרסם לאינסטגרם את מה שהגיע זמנו (publishDue ב-index.js).
 # דורש את הסוד FIREBASE_SA בלוח של Cloudflare — ראה worker/README.md.
+# עד 120 בקשות בדקה לכל כתובת IP. מגן על המפתחות מניחוש ועל המכסה החינמית מהצפה.
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }
+
 [triggers]
 crons = ["*/10 * * * *"]
 

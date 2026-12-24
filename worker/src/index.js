@@ -10,43 +10,23 @@ const ownersOf = (env) => ((env.OWNER_EMAILS || "").split(",").map(s => s.trim()
   ? (env.OWNER_EMAILS || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean)
   : DEFAULT_OWNERS);
 
-   // uid → { at, ok }
+// כותרות אבטחה על כל תשובה (OWASP ASVS 5.0, פרק V3.4), והגבלת קצב לכל כתובת IP. קריאה מ-Worker אחר באותו חשבון מגיעה בלי CF-Connecting-IP ולא מוגבלת.
+const SECURE = { "strict-transport-security": "max-age=31536000; includeSubDomains", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-store",
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'" };
+function secure(res){
+  const r = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURE)) r.headers.set(k, v);
+  return r;
+}
+async function tooMany(request, env){
+  const ip = request.headers.get("cf-connecting-ip");
+  return !!(env.LIMIT && ip) && !(await env.LIMIT.limit({ key: ip })).success;
+}
 
 export default {
   async fetch(request, env) {
-    const cors = corsHeaders(request, env);
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    const url = new URL(request.url);
-    try {
-      if (url.pathname === "/health") return json({ ok: true }, cors);
-      // בוט קורטדו (בוט הוואטסאפ) מזדהה במפתח משותף, לא במשתמש Firebase.
-      if (url.pathname === "/hours/bot") return json(await botHours(env, request), cors);
-      if (url.pathname === "/hours/refresh") return json(await refreshHours(env, request), cors);
-      if (url.pathname === "/team/bot") return json(await botTeam(env, request), cors);
-      if (url.pathname === "/team/bot/set") return json(await botTeamSet(env, request), cors);
-      if (url.pathname === "/queue/bot") return json(await botQueue(env, request), cors);
-      if (url.pathname === "/post/bot") return json(await botPost(env, request), cors);
-      if (url.pathname === "/insights/bot") return json(await botInsights(env, request), cors);
-      if (url.pathname === "/post/bot/reel") return json(await botReel(env, request), cors);
-      if (url.pathname === "/post/bot/story") return json(await botStory(env, request), cors);
-      if (url.pathname === "/post/bot/carousel") return json(await botCarousel(env, request), cors);
-      // מחבר Claude לנתוני פייסבוק ואינסטגרם (קריאה בלבד). המפתח בנתיב, ראה MCP למטה.
-      if (url.pathname.startsWith("/mcp/")) return await mcp(env, request, url.pathname.slice(5));
-      // חיבור חד-פעמי של פרופיל העסק בגוגל. נשמר רק אם מייסד אישר בגוגל.
-      if (url.pathname === "/google/connect") return await googleConnect(env, request);
-      if (url.pathname === "/google/callback") return await googleCallback(env, url);
-      // הממשק בדפדפן הוסר ב-23.10.2026 (commit 1c53ba1), ואיתו הנתיבים שדרשו התחברות
-      return json({ error: "not_found" }, cors, 404);
-    } catch (e) {
-      const code = e.status || 500;
-      // שום טקסט באנגלית לא יוצא מכאן. hebrew() מתרגם.
-      // detail הוא הטקסט הגולמי של השירות החיצוני — הוא מכיל נתיבי Firestore,
-      // זהויות IAM ומזהי trace של Meta, ולכן הוא יוצא רק כש-DEBUG דולק.
-      const raw = e.message || String(e);
-      if (String(env.DEBUG || "") !== "1") console.error("worker", raw);
-      return json({ error: e.code || "error", message: hebrew(raw),
-        ...(String(env.DEBUG || "") === "1" ? { detail: raw } : {}) }, cors, code);
-    }
+    if (await tooMany(request, env)) return secure(json({ error: "too_many_requests" }, {}, 429));
+    return secure(await route(request, env));
   },
 
   // הקרון: כל עשר דקות. מפרסם לאינסטגרם את מה שהגיע זמנו.
@@ -56,9 +36,45 @@ export default {
   },
 };
 
+async function route(request, env){
+  const cors = corsHeaders(request, env);
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+  const url = new URL(request.url);
+  try {
+    if (url.pathname === "/health") return json({ ok: true }, cors);
+    // בוט קורטדו (בוט הוואטסאפ) מזדהה במפתח משותף, לא במשתמש Firebase.
+    if (url.pathname === "/hours/bot") return json(await botHours(env, request), cors);
+    if (url.pathname === "/hours/refresh") return json(await refreshHours(env, request), cors);
+    if (url.pathname === "/team/bot") return json(await botTeam(env, request), cors);
+    if (url.pathname === "/team/bot/set") return json(await botTeamSet(env, request), cors);
+    if (url.pathname === "/queue/bot") return json(await botQueue(env, request), cors);
+    if (url.pathname === "/post/bot") return json(await botPost(env, request), cors);
+    if (url.pathname === "/insights/bot") return json(await botInsights(env, request), cors);
+    if (url.pathname === "/post/bot/reel") return json(await botReel(env, request), cors);
+    if (url.pathname === "/post/bot/story") return json(await botStory(env, request), cors);
+    if (url.pathname === "/post/bot/carousel") return json(await botCarousel(env, request), cors);
+    // מחבר Claude לנתוני פייסבוק ואינסטגרם (קריאה בלבד). המפתח בנתיב, ראה MCP למטה.
+    if (url.pathname.startsWith("/mcp/")) return await mcp(env, request, url.pathname.slice(5));
+    // חיבור חד-פעמי של פרופיל העסק בגוגל. נשמר רק אם מייסד אישר בגוגל.
+    if (url.pathname === "/google/connect") return await googleConnect(env, request);
+    if (url.pathname === "/google/callback") return await googleCallback(env, url);
+    // הממשק בדפדפן הוסר ב-23.10.2026 (commit 1c53ba1), ואיתו הנתיבים שדרשו התחברות
+    return json({ error: "not_found" }, cors, 404);
+  } catch (e) {
+    const code = e.status || 500;
+    // שום טקסט באנגלית לא יוצא מכאן. hebrew() מתרגם.
+    // detail הוא הטקסט הגולמי של השירות החיצוני — הוא מכיל נתיבי Firestore,
+    // זהויות IAM ומזהי trace של Meta, ולכן הוא יוצא רק כש-DEBUG דולק.
+    const raw = e.message || String(e);
+    if (String(env.DEBUG || "") !== "1") console.error("worker", raw);
+    return json({ error: e.code || "error", message: hebrew(raw),
+      ...(String(env.DEBUG || "") === "1" ? { detail: raw } : {}) }, cors, code);
+  }
+}
+
 /* ---------- עזרים ---------- */
 function json(data, headers, status = 200){
-  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers } });
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
 }
 function corsHeaders(request, env){
   const origin = request.headers.get("Origin") || "";
@@ -164,12 +180,12 @@ async function withMeta(env){
 
 async function graph(env, path, params, method = "POST", base = GRAPH){
   if (!env.FB_PAGE_TOKEN) throw fail("not_configured", "חסר טוקן של עמוד הפייסבוק בשרת.", 500);
-  const q = new URLSearchParams({ ...params, access_token: env.FB_PAGE_TOKEN });
-  // GET ו-DELETE נושאים את הטוקן בשאילתה; POST בגוף. DELETE עם גוף
-  // מוחזר על ידי Graph כבקשה בלי הרשאה.
+  const q = new URLSearchParams(params);
+  // הטוקן בכותרת ולא בכתובת: כתובות נרשמות ביומנים (ASVS 14.2.1). הפרמטרים של GET ו-DELETE בשאילתה, של POST בגוף.
+  const headers = { authorization: "Bearer " + env.FB_PAGE_TOKEN };
   const inQuery = method === "GET" || method === "DELETE";
   const r = await fetch(`${base}/${path}${inQuery ? "?" + q : ""}`,
-    method === "GET" ? {} : inQuery ? { method } : { method, body: q });
+    inQuery ? { method, headers } : { method, headers, body: q });
   const data = await r.json();
   if (!r.ok || data.error) throw fail("meta_error", data.error?.message || "Meta דחה את הבקשה.", 502);
   return data;
@@ -801,7 +817,8 @@ async function mcpInstagramDaily(env, a){
 // business_discovery: Meta answers for business and creator accounts only, one request per username.
 async function mcpInstagramAccounts(env, a){
   if (!env.IG_USER_ID) throw fail("not_configured", "Instagram is not connected to the server (IG_USER_ID missing).");
-  const names = [...new Set((a.usernames || []).map(u => String(u).replace(/^@/, "").trim()).filter(Boolean))].slice(0, 20);
+  // השם נכנס לתוך שדה של Graph, ולכן רק שם משתמש תקין
+  const names = [...new Set((a.usernames || []).map(u => String(u).replace(/^@/, "").trim()).filter(u => /^[\w.]{1,30}$/.test(u)))].slice(0, 20);
   const rows = [], notes = [];
   // recent (25.10.2026): סריקת המתחרים בכל סוף שבוע. מטא לא נותנת צפיות של חשבון אחר, רק לייקים ותגובות
   const n = Math.max(0, Math.min(12, Math.floor(Number(a.recent) || 0)));
@@ -943,7 +960,7 @@ async function mcpPosts(env, a){
 
 async function mcp(env, request, key){
   const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map(b => b.toString(16).padStart(2, "0")).join("");
-  if (!sameStr(h, MCP_KEY_SHA256)) return new Response("not found", { status: 404 });
+  if (!sameStr(h, MCP_KEY_SHA256)){ console.warn(JSON.stringify({ event: "mcp_key_denied", ip: request.headers.get("cf-connecting-ip") || "" })); return new Response("not found", { status: 404 }); }
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST" } });
   const msg = await request.json().catch(() => null);
   const reply = (body) => new Response(JSON.stringify({ jsonrpc: "2.0", ...body }), { headers: { "content-type": "application/json" } });
@@ -1196,7 +1213,7 @@ async function gbEnv(env){
 const gbPage = (title, body, status = 200) => new Response(
   `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>` +
   `<body style="font:17px system-ui;max-width:520px;margin:32px auto;padding:0 16px;line-height:1.5"><h2>${title}</h2>${body}</body></html>`,
-  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-frame-options": "DENY" } });
+  { status, headers: { "content-type": "text/html; charset=utf-8" } });
 const gbEsc = (s) => String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 async function googleConnect(env, request){
@@ -1391,7 +1408,7 @@ function botShiftsOf(list){
 function botAuth(env, request){
   if (!env.BOT_KEY) throw fail("not_configured", "חסר BOT_KEY בשרת.", 501);
   if (!sameStr(request.headers.get("x-bot-key") || "", String(env.BOT_KEY)))
-    throw fail("forbidden", "מפתח הבוט לא תקין.", 403);
+    throw fail("forbidden", "מפתח הבוט לא תקין.", 403);   // נרשם ביומן ב-route
   if (request.method !== "POST") throw fail("bad_request", "הנתיב הזה מקבל רק POST.", 405);
   if (!env.FIREBASE_SA) throw fail("not_configured", "חסר FIREBASE_SA בשרת, ובלעדיו אי אפשר לכתוב שעות.", 501);
 }

@@ -24,6 +24,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: worker
+          wranglerVersion: "4.177.0"
           command: deploy
       # FIREBASE_SA: חשבון השירות שהשרת צריך כדי לכתוב ל-Firestore (/hours/bot, התור של אינסטגרם,
       # זיהוי מנהלים). זה אותו JSON שכבר שמור כאן כ-FIREBASE_SERVICE_ACCOUNT ופורס את האתר.

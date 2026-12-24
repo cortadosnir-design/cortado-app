@@ -978,3 +978,27 @@ if (f2) process.exitCode = 1;
   console.log(`\n${p} עברו · ${f} נכשלו`);
   if (f) process.exitCode = 1;
 }
+
+/* כותרות אבטחה, הגבלת קצב, והטוקן של מטא בכותרת ולא בכתובת (OWASP ASVS 5.0: V3.4, V6.1.1, V14.2.1) */
+{
+  console.log("\nאבטחה: כל תשובה מהשרת");
+  let p = 0, f = 0;
+  const ok = (n, c, x = "") => c ? (p++, console.log("  ✓ " + n)) : (f++, console.log("  ✗ " + n + "  " + x));
+  const { default: w } = await import("data:text/javascript," + encodeURIComponent(wsrc + "\n//sec"));
+  const hit = (path, env = {}, init = {}) => w.fetch(new Request("https://x" + path, { ...init, headers: { "cf-connecting-ip": "1.2.3.4" } }), env);
+  for (const path of ["/health", "/nope", "/mcp/wrong", "/google/connect"]){
+    const r = await hit(path);
+    const miss = ["strict-transport-security", "content-security-policy", "x-content-type-options", "referrer-policy", "cache-control"].filter(h => !r.headers.get(h));
+    ok(`${path}: כל הכותרות`, !miss.length, miss.join());
+  }
+  ok("מעל הקצב: 429", (await hit("/health", { LIMIT: { limit: async () => ({ success: false }) } })).status === 429);
+  ok("קריאה מהבוט (בלי IP) לא מוגבלת", (await w.fetch(new Request("https://x/health"), { LIMIT: { limit: async () => ({ success: false }) } })).status === 200);
+  const seen = [], real = globalThis.fetch;
+  globalThis.fetch = async (u, i) => (seen.push([String(u), i]), Response.json({ ok: 1 }));
+  const graph = new Function("GRAPH", "fail", wsrc.slice(wsrc.indexOf("async function graph(env"), wsrc.indexOf("/* ===== תזמון: פוסט אחד")) + "\nreturn graph;")("https://g", (c, m) => new Error(m));
+  for (const m of ["GET", "POST", "DELETE"]) await graph({ FB_PAGE_TOKEN: "SECRET" }, "me", { a: "1" }, m);
+  globalThis.fetch = real;
+  ok("הטוקן של מטא לא בכתובת, וכן בכותרת", seen.length === 3 && seen.every(([u, i]) => !u.includes("SECRET") && i.headers.authorization === "Bearer SECRET"));
+  console.log(`\n${p} עברו · ${f} נכשלו`);
+  if (f) process.exitCode = 1;
+}

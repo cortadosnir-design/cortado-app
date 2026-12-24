@@ -324,7 +324,11 @@ $("signin-btn")?.addEventListener("click", async () => {
       : e.code === "auth/popup-closed-by-user" ? "" : "הכניסה לא הצליחה. מנסים שוב";
   }
 });
-$("signout")?.addEventListener("click", () => signOut(auth));
+// יציאה מוחקת מהמכשיר ומהמסך את מה שראו רק מחוברים: טיוטות עם שמות הצוות (ASVS 14.3.1)
+$("signout")?.addEventListener("click", async () => {
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith("panel:grid:")) localStorage.removeItem(k); } catch {}
+  await signOut(auth); location.reload();
+});
 onAuthStateChanged(auth, async (user) => {
   $("signin").hidden = !!user; $("app").hidden = !user;
   if (!user) return;
@@ -332,7 +336,7 @@ onAuthStateChanged(auth, async (user) => {
   which = [4, 5, 6].includes(new Date().getDay()) ? "next" : "cur";
   try { await load(); show("home"); askInstall(); }
   catch (e) {
-    if (/לא מורשה/.test(e.message)) { await signOut(auth); $("signin-error").textContent = e.message; return; }
+    if (/לא מורשה|להתחבר מחדש/.test(e.message)) { await signOut(auth); $("signin-error").textContent = e.message; return; }
     toast(e.message);
   }
 });

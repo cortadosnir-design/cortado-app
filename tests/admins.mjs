@@ -40,5 +40,11 @@ for (const f of readdirSync(ROOT + dir)){
 ok("deploy.yml: הבדיקות (קוד npm חיצוני) לא רצות ליד הסוד",
   !/FIREBASE_SERVICE_ACCOUNT/.test(read(dir + "deploy.yml").split(/^  deploy:/m)[0]) && /needs: test/.test(read(dir + "deploy.yml")));
 
+/* ---- חובות החוק בכל עמוד: הצהרת נגישות (תקנה 35ה), פרטיות (סעיף 11), זהות העוסק ---- */
+for (const d of readdirSync(ROOT + "cafe", { recursive: true }).filter(f => /(^|\/)index\.html$/.test(f))){
+  const h = read("cafe/" + d);
+  ok(`cafe/${d}: קישור למידע המשפטי`, d === "en/index.html" ? h.includes("../#legal") : ["accessibility", "privacy", "terms", "business"].every(x => new RegExp(`href="(\\.\\./)?#${x}"`).test(h)));
+}
+
 console.log(`\n${pass} עברו · ${fail} נכשלו`);
 process.exit(fail ? 1 : 0);
