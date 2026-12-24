@@ -58,7 +58,7 @@ export default {
 
 /* ---------- עזרים ---------- */
 function json(data, headers, status = 200){
-  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers } });
 }
 function corsHeaders(request, env){
   const origin = request.headers.get("Origin") || "";
@@ -1196,13 +1196,14 @@ async function gbEnv(env){
 const gbPage = (title, body, status = 200) => new Response(
   `<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>` +
   `<body style="font:17px system-ui;max-width:520px;margin:32px auto;padding:0 16px;line-height:1.5"><h2>${title}</h2>${body}</body></html>`,
-  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+  { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-frame-options": "DENY" } });
 const gbEsc = (s) => String(s || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
 async function googleConnect(env, request){
   if (!env.FIREBASE_SA) return gbPage("חסר FIREBASE_SA", "השרת לא יכול לשמור את החיבור.", 500);
   // הדף פתוח לכל העולם בלי התחברות. אחרי שגוגל מחוברת הוא נסגר: זר לא כותב ל-Firestore ולא מנסה להחליף את החיבור.
-  if ((await fsGet(env, "secrets/google").catch(() => null))?.GB_REFRESH_TOKEN)
+  // בלי catch: כש-Firestore לא עונה אי אפשר לדעת אם גוגל מחוברת, ולכן הדף נשאר סגור.
+  if ((await fsGet(env, "secrets/google"))?.GB_REFRESH_TOKEN)
     return gbPage("גוגל כבר מחוברת", "כדי לחבר מחדש: מוחקים את המסמך secrets/google ב-Firebase Console ופותחים את הדף שוב.", 403);
   let id = env.GB_CLIENT_ID, secret = env.GB_CLIENT_SECRET;
   if (request.method === "POST"){

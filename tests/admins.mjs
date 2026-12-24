@@ -1,11 +1,6 @@
-/* מנגנון ההרשאות: מייסד מול מנהל.
-
-   הבדיקות כאן סטטיות על firestore.rules ועל הקוד, בלי דפדפן ובלי
-   Firestore אמיתי. הן לא מוכיחות שהכללים עובדים בענן — את זה אפשר רק
-   מול המערכת החיה — אבל הן כן תופסות את כל מה שאפשר לשבור בעריכה:
-   שדגל admin לא ייפול תחת ידו של מנהל רגיל, שהמייסדים נשארים זהים
-   בארבעת המקומות, ושהשרת בודק את אותו מקור שהכללים אוכפים. */
-import { readFileSync } from "fs";
+/* הרשאות ושרשרת הפריסה. בדיקות סטטיות, בלי דפדפן ובלי Firestore אמיתי:
+   הן לא מוכיחות שהכללים עובדים בענן, אבל תופסות כל פתיחה בעריכה. */
+import { readFileSync, readdirSync } from "fs";
 const ROOT = new URL("..", import.meta.url).pathname;
 const read = (f) => readFileSync(ROOT + f, "utf8");
 
@@ -13,46 +8,37 @@ let pass = 0, fail = 0;
 const ok = (n, c, x = "") => c ? (pass++, console.log("  ✓ " + n + (x ? "  " + x : "")))
                                : (fail++, console.log("  ✗ " + n + "  " + x));
 
-const rules = read("firestore.rules");
-const cfg = read("config.js");
 const worker = read("worker/src/index.js");
-const storage = read("storage.rules");
+const emailsIn = (src) => [...src.matchAll(/['"]([^'"]+@[^'"]+)['"]/g)].map(m => m[1].toLowerCase()).sort();
 
-console.log("\n26. הרשאות: מייסד מול מנהל");
+console.log("\n26. הרשאות: נתונים, מייסדים ופריסה");
 
-/* ---- הרצפה: המייסדים קבועים בקוד וזהים בכל מקום ---- */
-const emailsIn = (src) => [...src.matchAll(/'([^']+@[^']+)'|"([^"]+@[^"]+)"/g)]
-  .map(m => (m[1] || m[2]).toLowerCase()).filter(e => e.includes("@"));
+/* ---- הנתונים: רק public/hours פתוח, ורק לקריאה ---- */
+const rules = read("firestore.rules").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+const allows = [...rules.matchAll(/allow ([^:;]+)(?::\s*if ([^;]+))?;/g)].map(m => `${m[1].trim()}:${(m[2] || "true").trim()}`);
+ok("firestore.rules: הרשאה פתוחה אחת בלבד, קריאה", allows.filter(a => !a.endsWith(":false")).join() === "read:true", allows.join(" | "));
+ok("firestore.rules: הקריאה הפתוחה היא של public/hours", /match \/public\/hours \{\s*allow read: if true;\s*allow write: if false;\s*\}/.test(rules));
+ok("firestore.rules: כל השאר סגור", /match \/\{document=\*\*\} \{\s*allow read, write: if false;\s*\}/.test(rules));
 
-const founders = emailsIn((/function isFounder\(\)[\s\S]*?\}/.exec(rules) || [""])[0]).sort();
-const inCfg = emailsIn((/FOUNDER_EMAILS = \[[^\]]*\]/.exec(cfg) || [""])[0]).sort();
-const inWorker = emailsIn((/DEFAULT_OWNERS = \[[^\]]*\]/.exec(worker) || [""])[0]).sort();
-const inStorage = emailsIn((/function isOwner\(\)[\s\S]*?\}/.exec(storage) || [""])[0]).sort();
-
-ok("firestore.rules מגדיר isFounder עם רשימה קבועה", founders.length > 0, founders.join(", "));
-ok("config.js · FOUNDER_EMAILS זהה", String(inCfg) === String(founders), `${inCfg} מול ${founders}`);
+/* ---- המייסדים: אותה רשימה בכל מקום ---- */
+const founders = emailsIn((/FOUNDER_EMAILS = \[[^\]]*\]/.exec(read("config.js")) || [""])[0]);
+const inWorker = emailsIn((/DEFAULT_OWNERS = \[[^\]]*\]/.exec(worker) || [""])[0]);
+const inStorage = emailsIn((/function isOwner\(\)[\s\S]*?\}/.exec(read("storage.rules")) || [""])[0]);
+ok("config.js · FOUNDER_EMAILS קיים", founders.length > 0);
 ok("worker · DEFAULT_OWNERS זהה", String(inWorker) === String(founders), `${inWorker} מול ${founders}`);
 ok("storage.rules · isOwner זהה", String(inStorage) === String(founders), `${inStorage} מול ${founders}`);
-
-/* ---- שתי הדרגות ---- */
-ok("isOwner מורכב ממייסד או ממנהל", /function isOwner\(\)\s*\{\s*return isFounder\(\)\s*\|\|\s*isAdmin\(\)/.test(rules));
-ok("isAdmin נשען על דגל admin במסמך members",
-  /function isAdmin\(\)[\s\S]*?members\/\$\(request\.auth\.uid\)[\s\S]*?get\('admin', false\) == true/.test(rules));
-ok("isAdmin דורש מייל מאומת", /function isAdmin\(\)[\s\S]*?email_verified == true/.test(rules));
-
-/* ---- הגבול שמגן על הכול: רק מייסד נוגע בדגל admin ---- */
-const members = (/match \/members\/\{uid\} \{[\s\S]*?\n    \}/.exec(rules) || [""])[0];
-ok("כלל members נמצא", members.length > 0);
-ok("יצירה: מנהל רגיל לא יכול ליצור מנהל",
-  /allow create:[\s\S]*?isFounder\(\) \|\| !adminOf\(request\.resource\.data\)/.test(members));
-ok("עדכון: מנהל רגיל לא יכול לשנות את דגל הניהול",
-  /allow update:[\s\S]*?isFounder\(\) \|\| adminOf\(request\.resource\.data\) == adminOf\(resource\.data\)/.test(members));
-ok("מחיקה: מנהל רגיל לא יכול להדיח מנהל",
-  /allow delete:[\s\S]*?isFounder\(\) \|\| !adminOf\(resource\.data\)/.test(members));
-ok("רשימת שדות סגורה על members", /hasOnly\(\['name','email','photo','admin','at'\]\)/.test(members));
-
-/* ---- בשרת אין התחברות משתמשים מאז 23.10.2026: רק המייסדים מאשרים את חיבור גוגל ---- */
 ok("לשרת אין נתיבים שדורשים התחברות", !/requireUser|isAdminUid/.test(worker));
+
+/* ---- הפריסה: קוד חיצוני נעול לגרסה מדויקת, והרשאות מוגדרות ---- */
+const dir = ".github/workflows/";
+for (const f of readdirSync(ROOT + dir)){
+  const y = read(dir + f);
+  const loose = [...y.matchAll(/uses:\s*(\S+)/g)].map(m => m[1]).filter(u => !/@[0-9a-f]{40}$/.test(u));
+  ok(`${f}: כל action נעול ל-commit`, !loose.length, loose.join(", "));
+  ok(`${f}: permissions מוגדר`, /^permissions:/m.test(y));
+}
+ok("deploy.yml: הבדיקות (קוד npm חיצוני) לא רצות ליד הסוד",
+  !/FIREBASE_SERVICE_ACCOUNT/.test(read(dir + "deploy.yml").split(/^  deploy:/m)[0]) && /needs: test/.test(read(dir + "deploy.yml")));
 
 console.log(`\n${pass} עברו · ${fail} נכשלו`);
 process.exit(fail ? 1 : 0);

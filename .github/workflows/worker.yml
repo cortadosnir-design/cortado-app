@@ -5,19 +5,22 @@ on:
     branches: [main]
     paths: ['worker/src/**', 'worker/wrangler.toml', '.github/workflows/worker.yml', 'tests/worker.mjs']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
       # השרת נפרס רק אם הבדיקות עוברות, כולל טעינה של כל הקובץ כמודול (6.10.2026: הצהרה כפולה עצרה פריסה בשקט)
       - name: Worker tests
         run: node tests/worker.mjs
       - name: Deploy to Cloudflare
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: worker

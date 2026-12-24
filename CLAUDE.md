@@ -56,31 +56,24 @@ Cloud Storage **לא זמין**. לכן:
 
 ---
 
-## 3. שתי דרגות הרשאה: מייסד ומנהל
+## 3. מי רואה מה (מ-24.12.2026)
 
-**מייסד** — רשימה קבועה בקוד. זו רצפת גישה שאי אפשר להסיר דרך הממשק:
-גם אם מסמכי ה-members יימחקו או ישתבשו, שני החשבונות האלה נכנסים.
-רק מייסדים ממנים ומסירים מנהלים.
+**הנתונים סגורים לכל דפדפן.** `firestore.rules` פותח דבר אחד בלבד: קריאה של `public/hours`. כל השאר
+(צוות, סידור, מכירות, פוסטים, סודות) חסום גם למייסדים. השרת ניגש עם חשבון השירות, והבעלים דרך Firebase Console.
+לא פותחים אוסף בלי לקוח שבאמת קורא אותו; `tests/admins.mjs` נופל על כל הרשאה נוספת.
+
+**מייסדים** (כניסה למרכז השליטה ואישור חיבור גוגל):
 
 ```
 cortado.snir@gmail.com
 limormelman@gmail.com
 ```
 
-הרשימה הזו חייבת להופיע **זהה לחלוטין** בארבעת המקומות האלה:
+הרשימה זהה ב-`config.js` (`FOUNDER_EMAILS`), ב-`storage.rules` (`isOwner`), ב-`worker/src/index.js`
+(`DEFAULT_OWNERS`, או `OWNER_EMAILS` בלוח של Cloudflare), וגם ב-`cortado-whatsapp/src/index.js` (`PANEL_OWNERS`).
 
-| קובץ | מה לעדכן |
-|---|---|
-| `config.js` | `FOUNDER_EMAILS` — רשימת המקור |
-| `firestore.rules` | `isFounder()` — מה שנאכף בפועל על הנתונים |
-| `storage.rules` | `isOwner()` — נשמר לתיעוד גם אם Storage כבוי |
-| `worker/src/index.js` | `DEFAULT_OWNERS` — או `OWNER_EMAILS` בלוח של Cloudflare |
-
-`tests/admins.mjs` נופל אם אחד מהם סוטה, אז אי אפשר לשכוח מקום.
-
-**מנהל** — `admin: true` במסמך `members` שלו. `firestore.rules` (`adminOf`) מכיר בדגל הזה, ורק מייסדים
-יכולים לשנות אותו. אין היום מסך לזה: שינוי נעשה ב-Firebase Console. בשרת אין התחברות משתמשים
-(מ-24.10.2026): `DEFAULT_OWNERS` משמש רק לאישור חיבור גוגל (`/google/callback`).
+**הפריסה.** כל action נעול ל-commit מדויק וכל כלי npm לגרסה מדויקת, והבדיקות רצות ב-job נפרד מהסוד.
+שדרוג גרסה הוא שינוי מכוון, לא `@v4` ולא `latest`.
 
 ---
 
@@ -128,26 +121,14 @@ limormelman@gmail.com
 
 ---
 
-## 5. כותרות אבטחה — ה-CSP עדיין במצב דיווח
+## 5. כותרות אבטחה
 
-`firebase.json` מגדיר ארבע כותרות. שלוש נאכפות (`X-Frame-Options: DENY`,
-`X-Content-Type-Options`, `Referrer-Policy`) — הן לא יכולות לשבור כלום.
-
-הרביעית, **`Content-Security-Policy-Report-Only`**, מדווחת בלבד. היא נכתבה
-בלי שאפשר היה לאמת אותה מול Firebase החי, ו-CSP שגוי שובר דף לגמרי — בלי שגיאה
-שהמשתמש מבין. היא חלה רק על העותק ב-Firebase; GitHub Pages לא שולח כותרות.
-
-**לפני שהופכים אותה ל-`Content-Security-Policy` (אכיפה):**
-
-1. לפרוס ולפתוח את `https://cortado-ops.web.app/` (מפנה ל-`cafe/`) ואת `cafe-next/`.
-2. לפתוח קונסולה ולחפש `Content Security Policy`.
-3. אם הקונסולה נקייה — לשנות את שם המפתח ל-`Content-Security-Policy` ולדחוף.
-4. אם יש הפרות — להוסיף את המקור שהיא מציינת, ולחזור לשלב 1.
-
-הדבר שהכי סביר שיצוץ: `connect-src` ל-Firestore REST, שממנו דף העגלה קורא את `public/hours`.
+`firebase.json` אוכף CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy` ו-`Permissions-Policy` על מה שיושב ב-Firebase,
+כלומר על מרכז השליטה. `apis.google.com` ב-`script-src` נחוץ לכניסה עם Google. מקור חדש לסקריפט, לגופן או ל-fetch
+ב-`panel/` חייב להיכנס ל-CSP באותו commit, אחרת הוא נחסם. דף העגלה ב-GitHub Pages, ששם אי אפשר להגדיר כותרות.
 
 **אין סקריפטים inline באף דף.** (`index.html`, `z.html` ו-`hours.html` הם רק הפניות לדף העגלה,
-בלי סקריפט.) אם מוסיפים סקריפט inline — ה-CSP ייחסם אותו ביום שיאכף.
+בלי סקריפט.) אם מוסיפים סקריפט inline — ה-CSP חוסם אותו.
 
 ---
 
