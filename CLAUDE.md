@@ -125,7 +125,9 @@ limormelman@gmail.com
 
 `firebase.json` אוכף CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy` ו-`Permissions-Policy` על מה שיושב ב-Firebase,
 כלומר על מרכז השליטה. `apis.google.com` ב-`script-src` נחוץ לכניסה עם Google. מקור חדש לסקריפט, לגופן או ל-fetch
-ב-`panel/` חייב להיכנס ל-CSP באותו commit, אחרת הוא נחסם. דף העגלה ב-GitHub Pages, ששם אי אפשר להגדיר כותרות.
+ב-`panel/` חייב להיכנס ל-CSP באותו commit, אחרת הוא נחסם. דף העגלה ב-GitHub Pages, ששם אי אפשר
+להגדיר כותרות, ולכן ה-CSP שלו הוא תג `<meta http-equiv>` בראש כל אחד מתשעת הדפים ב-`cafe/`, זהה בכולם. תג חדש ב-Tag Manager
+שטוען ממקור חדש ייחסם עד שמוסיפים את המקור שם.
 
 **אין סקריפטים inline באף דף.** (`index.html`, `z.html` ו-`hours.html` הם רק הפניות לדף העגלה,
 בלי סקריפט.) אם מוסיפים סקריפט inline — ה-CSP חוסם אותו.

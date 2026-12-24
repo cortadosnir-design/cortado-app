@@ -988,7 +988,7 @@ if (f2) process.exitCode = 1;
   const hit = (path, env = {}, init = {}) => w.fetch(new Request("https://x" + path, { ...init, headers: { "cf-connecting-ip": "1.2.3.4" } }), env);
   for (const path of ["/health", "/nope", "/mcp/wrong", "/google/connect"]){
     const r = await hit(path);
-    const miss = ["strict-transport-security", "content-security-policy", "x-content-type-options", "referrer-policy", "cache-control"].filter(h => !r.headers.get(h));
+    const miss = ["strict-transport-security", "content-security-policy", "x-content-type-options", "referrer-policy", "permissions-policy", "cache-control"].filter(h => !r.headers.get(h));
     ok(`${path}: כל הכותרות`, !miss.length, miss.join());
   }
   ok("מעל הקצב: 429", (await hit("/health", { LIMIT: { limit: async () => ({ success: false }) } })).status === 429);

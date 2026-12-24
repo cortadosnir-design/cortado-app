@@ -11,7 +11,7 @@ const ownersOf = (env) => ((env.OWNER_EMAILS || "").split(",").map(s => s.trim()
   : DEFAULT_OWNERS);
 
 // כותרות אבטחה על כל תשובה (OWASP ASVS 5.0, פרק V3.4), והגבלת קצב לכל כתובת IP. קריאה מ-Worker אחר באותו חשבון מגיעה בלי CF-Connecting-IP ולא מוגבלת.
-const SECURE = { "strict-transport-security": "max-age=31536000; includeSubDomains", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "cache-control": "no-store",
+const SECURE = { "strict-transport-security": "max-age=31536000; includeSubDomains", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()", "cache-control": "no-store",
   "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'" };
 function secure(res){
   const r = new Response(res.body, res);
