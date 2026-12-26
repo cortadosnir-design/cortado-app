@@ -135,3 +135,7 @@ footer{background:var(--color-ink);color:var(--color-paper);padding-block:var(--
 .qa h2{font-size:var(--text-title);line-height:1.25}
 .qa p{color:var(--color-ink-2);font-size:var(--text-lead);max-width:52ch}
 @media (max-width:60rem){.qa{grid-template-columns:minmax(0,1fr);padding-block:var(--space-lg)}}
+.rev{display:grid;gap:var(--space-lg)}
+.rev figure{display:grid;gap:var(--space-sm);padding-block-start:var(--space-lg);border-block-start:1px solid var(--color-ink);max-width:46ch}
+.rev blockquote{margin:0;font-family:var(--font-display);font-size:var(--text-title);line-height:1.45}
+.rev figcaption{color:var(--color-ink-2);font-size:var(--text-sm)}
