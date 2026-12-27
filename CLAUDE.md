@@ -96,7 +96,7 @@ limormelman@gmail.com
 - **`.github/workflows/hours.yml`** — "Bake opening hours".
   מריץ את `.github/scripts/bake-hours.mjs`, שקורא את `public/hours` וכותב את
   שעות השבוע הנוכחי לתוך `cafe/index.html`: לתאי הטבלה, לתווית "השעות לשבוע…"
-  ול-JSON-LD. זה בשביל מי שקורא את הדף בלי JavaScript — מנועי חיפוש ועוזרי AI.
+  ול-JSON-LD, ואת שעות השבת לפסקה `#sat` ב-`cafe/shabbat/index.html`. זה בשביל מי שקורא את הדף בלי JavaScript — מנועי חיפוש ועוזרי AI.
   כשהשעות השתנו הוא יוצר commit ל-`main` בשם `github-actions[bot]`.
   - **שרשרת, לא cron (16.12.2026):** גיטהאב הפיל את רוב הריצות המתוזמנות (בערך אחת ביום).
     כל ריצה אופה, ישנה עד הדקה 7 של השעה הבאה ומפעילה את עצמה מחדש ב-`workflow_dispatch`.

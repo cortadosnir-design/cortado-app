@@ -117,7 +117,7 @@ try {
      של השבוע. היום .github/scripts/bake-hours.mjs אופה את השבוע הנוכחי, מתוארך, בשביל מנועי חיפוש ועוזרי AI
      שלא מריצים JavaScript. הבדיקות כאן לא תלויות במה שאפוי כרגע בקובץ: הן אופות בעצמן ומגישות את התוצאה. */
   {
-    const { bake, ilToday, sundayOf, plusDays } = await import("../.github/scripts/bake-hours.mjs");
+    const { bake, bakeSat, ilToday, sundayOf, plusDays } = await import("../.github/scripts/bake-hours.mjs");
     const src = readFileSync(ROOT + "cafe/index.html", "utf8");
     const rowsOf = (html) => /<tbody id="hours"[^>]*>([\s\S]*?)<\/tbody>/.exec(html)[1];
     const ldOf = (html) => JSON.parse(/<script type="application\/ld\+json">\n([\s\S]*?)\n<\/script>/.exec(html)[1]);
@@ -142,6 +142,12 @@ try {
     ok("האפייה יציבה: ריצה שנייה לא משנה כלום, ומחיקה מחזירה בדיוק את הדף בלי השעות",
       bake(baked, docOf(cur), today) === baked && bake(empty, { fields: {} }, today) === empty && bake(baked, { fields: {} }, today) === empty);
     ok("האפייה לא נוגעת בשום דבר אחר ב-JSON-LD", JSON.stringify({ ...ldOf(baked), openingHoursSpecification: undefined }) === JSON.stringify(ldOf(empty)));
+
+    const sat = readFileSync(ROOT + "cafe/shabbat/index.html", "utf8"), satOf = (h) => /<p id="sat">(?:<b>.*?<\/b>)?/.exec(h)[0].replace(/<[^>]+>/g, "");
+    const satBaked = bakeSat(sat, docOf(cur), today), satEmpty = bakeSat(sat, { fields: {} }, today), sd = plusDays(cur, 6);
+    ok("דף השבת מקבל את שעות השבת עם התאריך, ושבוע שלא פורסם מוחק אותן",
+      satOf(satBaked) === `שבת ${+sd.slice(8)}.${+sd.slice(5, 7)}: 09:00–12:00 · 16:00–19:00. ` && satOf(satEmpty) === ""
+      && bakeSat(satBaked, docOf(cur), today) === satBaked && bakeSat(satBaked, { fields: {} }, today) === satEmpty, satOf(satBaked));
 
     // הדף בדפדפן, עם HTML אפוי. live = public/hours עונה; אחרת הרשת נפלה.
     const open = async (html, live) => {

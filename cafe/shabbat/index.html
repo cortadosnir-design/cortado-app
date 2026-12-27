@@ -19,7 +19,7 @@
 <link rel="icon" href="../img/logo.png" type="image/png">
 <link rel="apple-touch-icon" href="../img/logo.png">
 <!-- דף נושא של דף העגלה. העובדות כאן הן אותן עובדות של ../index.html ושל /llms.txt:
-     משנים שם, משנים גם כאן ובארבעת דפי הנושא האחרים. אין כאן שעות בכוונה: הן נאפות רק לדף הראשי. -->
+     משנים שם, משנים גם כאן ובארבעת דפי הנושא האחרים. שעות השבת בפסקה #sat נאפות מ-bake-hours.mjs, עם תאריך: לא עורכים אותן ביד. -->
 <link rel="stylesheet" href="../topic.css">
 <script type="application/ld+json">
 {
@@ -31,7 +31,30 @@
   "name": "עגלת קפה פתוחה בשבת בצפון · קפה קורטדו, ליד הבניאס",
   "description": "עגלת קפה בצפון שפתוחה גם בשבת, על הדשא בקיבוץ שניר, ליד הבניאס. קפה, כריכים ומאפים, כרבע שעה מקריית שמונה. השעות מתעדכנות כל שבוע.",
   "about": {
-    "@id": "https://cortadosnir-design.github.io/cortado-app/cafe/#cafe"
+    "@type": "CafeOrCoffeeShop",
+    "@id": "https://cortadosnir-design.github.io/cortado-app/cafe/#cafe",
+    "name": "קפה קורטדו",
+    "alternateName": [
+      "Cortado Snir",
+      "Cortado"
+    ],
+    "url": "https://cortadosnir-design.github.io/cortado-app/cafe/",
+    "telephone": "+972-54-312-5466",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "דרך המפל",
+      "addressLocality": "קיבוץ שניר",
+      "postalCode": "1225000",
+      "addressRegion": "הגליל העליון",
+      "addressCountry": "IL"
+    },
+    "geo": {
+      "@type": "GeoCoordinates",
+      "latitude": 33.2395,
+      "longitude": 35.67803
+    },
+    "hasMap": "https://www.google.com/maps/search/?api=1&query=cortado&query_place_id=ChIJMcNCVNy7HhUR3MsbDmZj5Yo",
+    "image": "https://cortadosnir-design.github.io/cortado-app/cafe/img/og.jpg"
   },
   "isPartOf": {
     "@id": "https://cortadosnir-design.github.io/cortado-app/cafe/"
@@ -83,14 +106,14 @@
   <div class="container">
     <div class="lawn-copy rv">
       <h2 id="h-lawn">קפה, כריך ומאפה על הדשא.</h2>
-      <p>משלמים במזומן, באשראי או בביט.</p>
+      <p>מהעגלה הולכים כ־8 דקות לכניסה למפל הבניאס. בשמורה מתאמים ביקור מראש, והפרטים ב<a href="../banias-guide/">מדריך הקצר לבניאס</a>. אצלנו משלמים במזומן, באשראי או בביט.</p>
     </div>
   </div>
 </section>
 <section class="band" aria-labelledby="h-hours">
   <div class="container rv">
     <h2 id="h-hours">השעות גמישות, במיוחד בחורף.</h2>
-    <p>שעות השבוע בדף העגלה, <a href="https://www.instagram.com/cortado_snir/">באינסטגרם</a>, <a href="https://www.facebook.com/cortado.snir/">בפייסבוק</a> <a href="https://www.google.com/maps/search/?api=1&amp;query=cortado&amp;query_place_id=ChIJMcNCVNy7HhUR3MsbDmZj5Yo">ובגוגל מפות</a>. אין ישיבה מקורה, ובגשם אנחנו בדרך כלל לא פותחים.</p>
+    <p id="sat"><b>שבת 2.1: <span dir="ltr">09:00–17:00</span>. </b>שעות השבוע בדף העגלה, <a href="https://www.instagram.com/cortado_snir/">באינסטגרם</a>, <a href="https://www.facebook.com/cortado.snir/">בפייסבוק</a> <a href="https://www.google.com/maps/search/?api=1&amp;query=cortado&amp;query_place_id=ChIJMcNCVNy7HhUR3MsbDmZj5Yo">ובגוגל מפות</a>. אין ישיבה מקורה, ובגשם אנחנו בדרך כלל לא פותחים.</p>
     <a class="btn btn-line" href="../#visit">שעות השבוע</a>
   </div>
 </section>
