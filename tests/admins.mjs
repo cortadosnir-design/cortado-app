@@ -45,6 +45,7 @@ for (const d of readdirSync(ROOT + "cafe", { recursive: true }).filter(f => /(^|
   const h = read("cafe/" + d);
   ok(`cafe/${d}: קישור למידע המשפטי`, d === "en/index.html" ? h.includes("../#legal") : ["accessibility", "privacy", "terms", "business"].every(x => new RegExp(`href="(\\.\\./)?#${x}"`).test(h)));
   ok(`cafe/${d}: מדיניות תוכן שחוסמת סקריפט זר`, /http-equiv="Content-Security-Policy" content="[^"]*script-src (?![^;]*unsafe)[^;]*;[^"]*object-src .none./.test(h));
+  ok(`cafe/${d}: נטענת מדידה (Google Analytics)`, /<script type="module" src="(boot|\.\.\/topic)\.js">/.test(h));
 }
 
 console.log(`\n${pass} עברו · ${fail} נכשלו`);
