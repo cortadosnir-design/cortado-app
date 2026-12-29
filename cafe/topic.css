@@ -40,8 +40,10 @@ figure{margin:0}
 .band .btn-line:hover{background:var(--color-accent-ink);color:var(--color-ink)}
 .actions{display:flex;flex-wrap:wrap;gap:var(--space-sm) var(--space-md)}
 
+.skip{position:absolute;inset-block-start:calc(var(--space-4xl) * -1);inset-inline-start:var(--space-md);z-index:400;background:var(--color-ink);color:var(--color-paper);padding:var(--space-sm) var(--space-md)}
+.skip:focus{inset-block-start:var(--space-sm)}
 .top{position:sticky;inset-block-start:0;z-index:300;background:var(--color-paper);border-block-end:1px solid var(--color-rule)}
-.top .container{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--space-md);min-height:var(--header-h)}
+.top .container{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:var(--space-md);min-height:var(--header-h)}
 .nav{display:flex;gap:var(--space-md);font-size:var(--text-sm);white-space:nowrap}
 .nav a{text-decoration:none;padding-block:var(--space-xs);border-block-end:1px solid transparent}
 .nav a:hover,.nav a[aria-current]{border-block-end-color:var(--color-ink)}
