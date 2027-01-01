@@ -38,6 +38,7 @@ python3 daily.py --date 2026-11-07 --rain --reopens 2026-11-08 09:00–13:00 --o
 טווח שמתחיל לפני 15:00 = בוקר: `base-hot.mp4`, "כריכים, מאפים וקפה על הדשא" (`end_top` 1086). מ־15:00 = ערב: `base-pizza.mp4`, "פיצה וקפה חם על הדשא" (`end_top` 1180). המוזיקה תמיד `calm.wav` (הבעלים, 31.10.2026: "נעימה, זרימה"; `calm.py`), לא `soundtrack.wav`.
 `base-pizza.mp4`: קליפ Kling של הערב החורפי (generationId `AQfMT6roQw0F3tJizY6OmY7DVpKSS9ytU5qvG5FAx2-dAgq-Mt8SHWXfW6TM3zjm0vkIXYBT`, שניות 1.0–9.04, 1080x1920, 24fps). נבדק ב־5.11.2026: `daily.py` מחזיר פיקסל־בפיקסל את הסטוריז שאושרו ועלו ב־3–5.11.
 `base-hot.mp4`: הבעלים, 6.11.2026: "במקום הקפה הקר תשים שם תה", ואז "עם הכוס הזאת גם סחלב וגם קפה חם ליד". הפריים `scene-hot.jpg` נערך מ־`scene-day.jpg` (רק המשקאות הוחלפו), והקליפ מ־Kling 4.0, 10 שנ' ב־1080p (generationId `Ae55inp5vZk_zwo2InxIkJ5gW0LXWM1UOnXFX1wmRFQBXw63M-dj7REWGWGH5SGCbRGRKMOk`, שניות 1.0–9.04; עלה 150 קרדיטים, ועוד 20 לכל עריכת תמונה). בלי לוגו על הכוסות (`LOGO=none`). הקפה הקר (`base-coffee.mp4` + `logo-layer.png`) נשאר כאן לקיץ: מחזירים אותו בריקון `env` ו־`layout` של `morning` ב־`SCENES`.
+`base-jachnun.mp4`, `scene-jachnun.jpg` (1.1.2027): קליפ הבוקר עם צלחת ג'חנון, רסק עגבניות וביצה במקום המשקאות (עריכה ב־Nano Banana 3, הצלחת סטטית והרקע והאדים זזים). ליום ג'חנון נוסף: שורה ב־`SPECIAL` עם `"scene": "jachnun"`.
 נושא חדש (שייק, כריך) = קליפ בסיס חדש מ־Kling ושורה ב־`SCENES`. לא חוזרים ל־`scripts/day_slot_story.py`, `next_day_story.py` או `week_day_stories.py` לסטוריז של שעות.
 
 ## לבנות סרטון אחד ביד

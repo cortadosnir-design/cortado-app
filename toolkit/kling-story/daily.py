@@ -23,6 +23,9 @@ SCENES = {
                 "layout": {"end_top": 1086}},
     "evening": {"menu": "פיצה וקפה חם על הדשא", "env": {"BASE": str(HERE / "base-pizza.mp4"), "LOGO": "none"},
                 "layout": {"end_top": 1180}},
+    # owner, 1.1.2027: jachnun with grated tomato and egg instead of the drinks (the living morning clip, still plate)
+    "jachnun": {"menu": "ג'חנון עם רסק עגבניות וביצה", "env": {"BASE": str(HERE / "base-jachnun.mp4"), "LOGO": "none"},
+                "layout": {"end_top": 1086}},
     # owner, 7.11.2026: the format for rain days. The morning frame with nobody there, the cart shut, a grey winter
     # sky (scene-rain.jpg), falling drops on top (rain.html) and rainy piano (rain.wav)
     "rain": {"menu": "", "env": {"BASE": str(HERE / "base-rain.mp4"), "LOGO": "none", "SOUND": str(HERE / "rain.wav")},
@@ -41,7 +44,8 @@ PILL = "background:#C9774A;color:#fff;font-weight:800;border-radius:22px;padding
 # owner, 19.11.2026: "ללוש מגיעים ב-9 ועד גמר המלאי, והחומוס מגיע מ-1 עד 3"
 SPECIAL = {"2026-11-20": {"menu": f"<span style='{PILL};font-size:42px'>ללוש: לחמי מחמצת מ-09:00 עד גמר המלאי</span>",
                           "note": f"<span style='{PILL};font-size:40px'>החומוס של אריקה 13:00–15:00</span>"
-                                  "<br>אם יירד גשם ניאלץ לסגור · עדכונים ברשתות"}}
+                                  "<br>אם יירד גשם ניאלץ לסגור · עדכונים ברשתות"},
+           "2027-01-02": {"menu": SCENES["jachnun"]["menu"], "scene": "jachnun"}}
 SORRY = "סליחה מכל הלב"
 RANGE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d–([01]\d|2[0-3]):[0-5]\d$")
 
